@@ -52,7 +52,5 @@ If you use our software or parts of it in the current or a modified version, you
 
 ### License
 
-This software is licensed under the [GPLv3](https://www.gnu.org/licenses/gpl-3.0.html) license. © 2023 SupersatRN-C Simon Ternes
-
-Interested in a sublicense agreement to use SupersatRN-C in a non-free/restrictive environment? Contact **[Simon Ternes](mailto:ternes@ing.uniroma2.it?subject=[GitHub]%20Question%20on%SupersatRN-C)**!
+This software is licensed under the [GPLv3](https://www.gnu.org/licenses/gpl-3.0.html) license. 
 
