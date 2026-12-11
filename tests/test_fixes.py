@@ -82,6 +82,14 @@ def test_crit_threshold_option_is_validated():
         sim.computeSolution()
 
 
+def test_spatial_sherwood_cache_depends_on_species():
+    corr = AngleImpingingSlotJet(DRY_AIR.gas, 2, 3, 0.1, 100)
+    corr.sherwood_per_length(T, P, DMF.gas)            # fills the cache for DMF
+    cached = corr.sherwood_per_length(T, P, DMSO.gas)
+    fresh = AngleImpingingSlotJet(DRY_AIR.gas, 2, 3, 0.1, 100).sherwood_per_length(T, P, DMSO.gas)
+    assert cached == pytest.approx(fresh)
+
+
 def test_vapor_pressure_outside_range_raises():
     with pytest.raises(ValueError):
         DMF.gas.vaporPressure_Pa(200)
