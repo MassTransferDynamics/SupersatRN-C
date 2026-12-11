@@ -145,8 +145,9 @@ class Film():
 
 class CalculationResult():
     
-    def __init__(self,film:Film,times:npt.NDArray[np.float64],sol_data:npt.NDArray[np.float64]) -> None:
+    def __init__(self,film:Film,times:npt.NDArray[np.float64],sol_data:npt.NDArray[np.float64],crit_threshold:str="initial") -> None:
         
+        self.crit_threshold = crit_threshold;
         self.film = film;
         self.sp = film.sp;
         self.solution = dict();
@@ -246,24 +247,32 @@ class CalculationResult():
 
     def __findCritSuperSatAndRate(self) -> npt.NDArray[np.float64]:
          
-         self.crit_index = 0;
          self.supersats = self.__supersaturation();
          ceqs = self.c_lin(False);
-         
          crits = self.c_lin(True);
-         
-         
-         threshold = np.log(crits[0]/ceqs[0])
-         
-         #print(self.crit_index<(len(supersats)-1),np.isnan(supersats[self.crit_index]),supersats[self.crit_index] < threshold,supersats[self.crit_index],threshold)
-         
-         
-         while (self.crit_index<(len(self.supersats)-1) and (np.isnan(self.supersats[self.crit_index]) or self.supersats[self.crit_index] < threshold)):
-             self.crit_index = self.crit_index+1;
-         
+
+         with np.errstate(divide='ignore', invalid='ignore'):
+             thresholds = np.log(crits/ceqs);
+
+         if(self.crit_threshold == "initial"):
+             # constant critical supersaturation ratio of the initial composition
+             thresholds = np.full_like(self.supersats, thresholds[0]);
+         elif(self.crit_threshold != "local"):
+             raise ValueError("crit_threshold must be 'local' or 'initial'");
+
+         reached = np.isfinite(self.supersats) & (self.supersats >= thresholds);
+         self.crit_reached = bool(np.any(reached));
+
          self.superSatRate = self.__supersaturationRate();
-         self.crit_superSat = self.supersats[self.crit_index];
-         self.crit_superSatRate = self.superSatRate[self.crit_index];    
+
+         if(self.crit_reached):
+             self.crit_index = int(np.argmax(reached));
+             self.crit_superSat = self.supersats[self.crit_index];
+             self.crit_superSatRate = self.superSatRate[self.crit_index];
+         else:
+             self.crit_index = len(self.supersats)-1;
+             self.crit_superSat = np.nan;
+             self.crit_superSatRate = np.nan;
          
     
     def __supersaturationRate(self) -> npt.NDArray[np.float64]:
@@ -304,6 +313,9 @@ class CalculationResult():
 
 class DynamicsSimulation:
     
+    # "initial" (default) or "local": c >= c_crit of the current composition
+    crit_threshold = "initial";
+
     def __init__(self,film:Film,end_time_s:float,number_of_time_steps:int=10000) -> None:
         self.film = film;
         self.end_time_s = end_time_s;
@@ -327,7 +339,7 @@ class DynamicsSimulation:
 
         soly = sol.sol(self.times);
         
-        self.result = CalculationResult(self.film, self.times, soly);
+        self.result = CalculationResult(self.film, self.times, soly, self.crit_threshold);
         
 
     def Niprimes_molps(self,time:float,N:list[float]) -> list[float]:

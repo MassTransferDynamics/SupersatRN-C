@@ -44,6 +44,44 @@ def test_time_is_set_before_properties_are_evaluated():
     sim.computeSolution()
 
 
+def test_crit_single_solvent_unchanged():
+    # with one solvent c_crit/c_eq is constant, so both criteria must agree
+    film = Film(laminar_sp(), [DMF, MAPI], 4.7, [1], 1.18)
+    idx = {}
+    for crit in ("local", "initial"):
+        sim = GasQuenchDynamics(film, 400, 2000)
+        sim.crit_threshold = crit
+        sim.computeSolution()
+        assert sim.result.crit_reached
+        idx[crit] = sim.result.crit_index
+    assert idx["local"] == idx["initial"]
+
+
+def test_crit_local_uses_current_composition():
+    sim = VacuumDynamics(dcp_film(laminar_sp(22)), 25, 2000)
+    sim.crit_threshold = "local"
+    sim.computeSolution()
+    r = sim.result
+    c = r.film.Np_mol / r.thicknesses_m(offset=r.film.dp_m)
+    reached = c >= r.c_lin(True)
+    assert r.crit_reached
+    assert r.crit_index == int(np.argmax(reached))
+
+
+def test_crit_not_reached_is_reported():
+    sim = GasQuenchDynamics(Film(laminar_sp(), [DMF, MAPI], 4.7, [1], 1.18), 1, 100)
+    sim.computeSolution()
+    assert not sim.result.crit_reached
+    assert np.isnan(sim.result.crit_superSatRate) and np.isnan(sim.result.crit_superSat)
+
+
+def test_crit_threshold_option_is_validated():
+    sim = GasQuenchDynamics(Film(laminar_sp(), [DMF, MAPI], 4.7, [1], 1.18), 1, 100)
+    sim.crit_threshold = "something"
+    with pytest.raises(ValueError):
+        sim.computeSolution()
+
+
 def test_vapor_pressure_outside_range_raises():
     with pytest.raises(ValueError):
         DMF.gas.vaporPressure_Pa(200)
