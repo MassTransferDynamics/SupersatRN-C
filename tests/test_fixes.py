@@ -25,9 +25,40 @@ def test_film_does_not_modify_ratio_lists():
     assert ratios == [0.5, 0.5] and solute == [1.0]
 
 
+def test_average_solute_molar_density():
+    film = Film(laminar_sp(), [DMF, MAPI], 4.7, [1], 1.18)
+    assert film.averageMolDensP_molpm3() == pytest.approx(MAPI.sld.molDens_molpm3(T, P))
+
+
+def test_vapor_pressure_outside_range_raises():
+    with pytest.raises(ValueError):
+        DMF.gas.vaporPressure_Pa(200)
+
+
+def test_dynamic_gas_quench_default_distance():
+    sp = SimulationParameters(AngleImpingingSlotJet(DRY_AIR.gas, 0, 3, 0.1, 100), 22)
+    sim = DynamicGasQuenchDynamics(Film(sp, [DMF, MAPI], 4.7, [1], 1.18), 1, 10)
+    assert sim.L_m == pytest.approx(sp.corr.D_m * 10)
+
+
 def test_simulation_queue_does_not_modify_onsets():
     sp = laminar_sp(22)
     film = dcp_film(sp)
     onsets = [["d_mu", 1.2]]
     SimulationQueue(onsets, [VacuumDynamics(film, 25, 500), VacuumDynamics(film, 25, 500)])
     assert onsets == [["d_mu", 1.2]]
+
+
+def test_activity_fitter_accepts_single_simulation():
+    sim = VacuumDynamics(Film(laminar_sp(22), [DMF, MAPI], 5.3, [1], 1.18), 12.5, 500,
+                         activities={DMF: 1})
+    fitter = ActivityFitter(sim, os.path.join(DATA, "MAPI.npy"))
+    assert len(fitter.times) == len(sim.times)
+
+
+def test_film_with_shifted_init_state():
+    sim = GasQuenchDynamics(Film(laminar_sp(), [DMF, MAPI], 4.7, [1], 1.18), 50, 500)
+    sim.computeSolution()
+    shifted = sim.result.filmWithShiftedInitState(100)
+    d_total = sim.result.thicknesses_m(offset=sim.film.dp_m)[100]
+    assert shifted.d0_m + shifted.dp_m == pytest.approx(d_total)

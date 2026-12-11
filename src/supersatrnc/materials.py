@@ -116,6 +116,7 @@ class SolventGas(IdealGas):
              else: #Old Units °C and mmHg
                  if(tempSet[0][0] < T_K-273.15 and tempSet[0][1] > T_K-273.15):
                      return np.power(10,A-B/(T_K-273.15+C))*133.322; # from mmHg to pascal    
+         raise ValueError("No Antoine parameters for "+self.ident_string+" at "+str(T_K)+" K");
                           
 
 class Solvent(Fluid):

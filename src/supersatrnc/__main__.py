@@ -129,7 +129,7 @@ class Film():
         return np.array([self.dpj0_m(slt) for slt in self.slts]);
     
     def averageMolDensP_molpm3(self) -> npt.NDArray[np.float64]:
-        return np.sum(self.dp0s()/self.dp_m*[slt.sld.molDens_molpm3(self.sp.T,self.sp.p0) for slt in self.slts])
+        return np.sum(self.dpj0s()/self.dp_m*np.array([slt.sld.molDens_molpm3(self.sp.T,self.sp.p0) for slt in self.slts]))
         
     def getFilmWithAddedAntiSolvent(self,antiSolvent:Solvent) -> None:
 
@@ -179,15 +179,8 @@ class CalculationResult():
          return ths_sld+ths_slv,colors;
     
     
-    def filmWithShiftedInitState(self,index:int=-1) -> npt.NDArray[np.float64]:
-        
-        d_init = self.thicknesses_m()[index]*1000*1000;
-        
-        vrs = np.array([self.solution[s][index]/s.liq.molDens_molpm3(self.sp.T,self.sp.p0) for s in self.film.slvs])/(self.thicknesses_m()[index]-self.film.dp_m);
-        
-        vrps = np.array(self.film.dp0s_m())/self.dp_m;
-        
-        return Film(SimulationParameters(self.sp.corr,self.sp.T,self.sp.p0,0),self.compounds, d_init, list(vrs), self.dp_m*1000*1000, list(vrps));
+    def filmWithShiftedInitState(self,index:int=-1) -> Film:
+        return self.getFilmWithShiftedInitState(index);
     
 
     def totaldisTimesWeights_m(self,liquids:list[Solvent]=[],weights:npt.NDArray[np.float64]=-1) -> npt.NDArray[np.float64]:
@@ -499,7 +492,7 @@ class DynamicGasQuenchDynamics(GasQuenchDynamics):
         
         self.L_m=L_m;
         if(L_m==None):
-            self.L_m = self.film.corr.D_m*10;
+            self.L_m = self.film.sp.corr.D_m*10;
         
         self.v_mps = v_mps;
     
@@ -670,6 +663,8 @@ class ActivityFitter:
             self.simulation = self.sq.simulations[-1]; #only fit the activities of last simulation
             self.sq.startQueue();
             self.times = self.sq.times_s();
+        else:
+            self.times = self.simulation.times;
             
         data = np.load(dataToFitFile);
             
