@@ -102,9 +102,9 @@ dryingGases['DRY_AIR'] = {'dynViscSutherParams':[120,291.15,18.27*10**(-6)], #ht
                           'specHeatCap': 1006 #https://www.engineeringtoolbox.com/air-properties-d_156.html
     }# g/mol
 
-dryingGases['N2'] = {'dynViscSutherParams':[111,300.55,18.27*10**(-6)], #https://de.wikipedia.org/wiki/Sutherland-Modell
+dryingGases['N2'] = {'dynViscSutherParams':[111,300.55,17.81*10**(-6)], #https://de.wikipedia.org/wiki/Sutherland-Modell
                      'diffVol':18.5, # Da28
-                     'molMass_gpmol':14, #https://www.engineeringtoolbox.com/molecular-mass-air-d_679.html
+                     'molMass_gpmol':28.0134, #https://webbook.nist.gov/cgi/cbook.cgi?ID=C7727379
                      'thermalConductivity': 26.0, #https://de.wikipedia.org/wiki/W%C3%A4rmeleitf%C3%A4higkeit
                      'specHeatCap': 1040 #https://www.nuclear-power.com/nitrogen-specific-heat-latent-heat-vaporization-fusion/
     }

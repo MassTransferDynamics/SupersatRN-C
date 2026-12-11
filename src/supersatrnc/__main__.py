@@ -63,8 +63,11 @@ class Film():
         self.only_aslvs= list();
         self.compounds = list();
         
+        volume_ratios_solvent = list(volume_ratios_solvent);
         if(volume_ratios_solute==None):
             volume_ratios_solute = [1/((len(compounds)-len(volume_ratios_solvent)))]*(len(compounds)-len(volume_ratios_solvent));
+        else:
+            volume_ratios_solute = list(volume_ratios_solute);
         
         
         self.Ni0s_mol = dict();
@@ -126,7 +129,7 @@ class Film():
         return np.array([self.dpj0_m(slt) for slt in self.slts]);
     
     def averageMolDensP_molpm3(self) -> npt.NDArray[np.float64]:
-        return np.sum(self.dp0s()/self.dp_m*[slt.sld.molDens_molpm3(self.sp.T,self.sp.p0) for slt in self.slts])
+        return np.sum(self.dpj0s()/self.dp_m*np.array([slt.sld.molDens_molpm3(self.sp.T,self.sp.p0) for slt in self.slts]))
         
     def getFilmWithAddedAntiSolvent(self,antiSolvent:Solvent) -> None:
 
@@ -142,8 +145,9 @@ class Film():
 
 class CalculationResult():
     
-    def __init__(self,film:Film,times:npt.NDArray[np.float64],sol_data:npt.NDArray[np.float64]) -> None:
+    def __init__(self,film:Film,times:npt.NDArray[np.float64],sol_data:npt.NDArray[np.float64],crit_threshold:str="initial") -> None:
         
+        self.crit_threshold = crit_threshold;
         self.film = film;
         self.sp = film.sp;
         self.solution = dict();
@@ -176,15 +180,8 @@ class CalculationResult():
          return ths_sld+ths_slv,colors;
     
     
-    def filmWithShiftedInitState(self,index:int=-1) -> npt.NDArray[np.float64]:
-        
-        d_init = self.thicknesses_m()[index]*1000*1000;
-        
-        vrs = np.array([self.solution[s][index]/s.liq.molDens_molpm3(self.sp.T,self.sp.p0) for s in self.film.slvs])/(self.thicknesses_m()[index]-self.film.dp_m);
-        
-        vrps = np.array(self.film.dp0s_m())/self.dp_m;
-        
-        return Film(SimulationParameters(self.sp.corr,self.sp.T,self.sp.p0,0),self.compounds, d_init, list(vrs), self.dp_m*1000*1000, list(vrps));
+    def filmWithShiftedInitState(self,index:int=-1) -> Film:
+        return self.getFilmWithShiftedInitState(index);
     
 
     def totaldisTimesWeights_m(self,liquids:list[Solvent]=[],weights:npt.NDArray[np.float64]=-1) -> npt.NDArray[np.float64]:
@@ -250,24 +247,32 @@ class CalculationResult():
 
     def __findCritSuperSatAndRate(self) -> npt.NDArray[np.float64]:
          
-         self.crit_index = 0;
          self.supersats = self.__supersaturation();
          ceqs = self.c_lin(False);
-         
          crits = self.c_lin(True);
-         
-         
-         threshold = np.log(crits[0]/ceqs[0])
-         
-         #print(self.crit_index<(len(supersats)-1),np.isnan(supersats[self.crit_index]),supersats[self.crit_index] < threshold,supersats[self.crit_index],threshold)
-         
-         
-         while (self.crit_index<(len(self.supersats)-1) and (np.isnan(self.supersats[self.crit_index]) or self.supersats[self.crit_index] < threshold)):
-             self.crit_index = self.crit_index+1;
-         
+
+         with np.errstate(divide='ignore', invalid='ignore'):
+             thresholds = np.log(crits/ceqs);
+
+         if(self.crit_threshold == "initial"):
+             # constant critical supersaturation ratio of the initial composition
+             thresholds = np.full_like(self.supersats, thresholds[0]);
+         elif(self.crit_threshold != "local"):
+             raise ValueError("crit_threshold must be 'local' or 'initial'");
+
+         reached = np.isfinite(self.supersats) & (self.supersats >= thresholds);
+         self.crit_reached = bool(np.any(reached));
+
          self.superSatRate = self.__supersaturationRate();
-         self.crit_superSat = self.supersats[self.crit_index];
-         self.crit_superSatRate = self.superSatRate[self.crit_index];    
+
+         if(self.crit_reached):
+             self.crit_index = int(np.argmax(reached));
+             self.crit_superSat = self.supersats[self.crit_index];
+             self.crit_superSatRate = self.superSatRate[self.crit_index];
+         else:
+             self.crit_index = len(self.supersats)-1;
+             self.crit_superSat = np.nan;
+             self.crit_superSatRate = np.nan;
          
     
     def __supersaturationRate(self) -> npt.NDArray[np.float64]:
@@ -308,6 +313,9 @@ class CalculationResult():
 
 class DynamicsSimulation:
     
+    # "initial" (default) or "local": c >= c_crit of the current composition
+    crit_threshold = "initial";
+
     def __init__(self,film:Film,end_time_s:float,number_of_time_steps:int=10000) -> None:
         self.film = film;
         self.end_time_s = end_time_s;
@@ -331,11 +339,13 @@ class DynamicsSimulation:
 
         soly = sol.sol(self.times);
         
-        self.result = CalculationResult(self.film, self.times, soly);
+        self.result = CalculationResult(self.film, self.times, soly, self.crit_threshold);
         
 
     def Niprimes_molps(self,time:float,N:list[float]) -> list[float]:
         ret = list();
+
+        self.timeStep(time);
 
         for i,s in enumerate(self.film.slvs):
             
@@ -344,8 +354,6 @@ class DynamicsSimulation:
                 ret.append(-self.prop(s,i,N)*N[i]);
             else:
                 ret.append(0);
-        
-        self.timeStep(time); # set correct time for time dependent properties;
 
         return ret;
 
@@ -373,7 +381,7 @@ class DynamicsSimulation:
             
             ax.plot(xdata+time_div,ydata,'o',color='black')
                 
-        p2, = ax.plot(self.times[0:max_ind]+time_div,self.result.thicknesses_m()*1000*1000);
+        p2, = ax.plot(self.times[0:max_ind]+time_div,self.result.thicknesses_m(offset=self.result.film.dp_m)[0:max_ind]*1000*1000);
         ax.set_ylabel("Thickness [$\mu$m]")
         ax.set_xlabel("Time [s]")
     
@@ -496,7 +504,7 @@ class DynamicGasQuenchDynamics(GasQuenchDynamics):
         
         self.L_m=L_m;
         if(L_m==None):
-            self.L_m = self.film.corr.D_m*10;
+            self.L_m = self.film.sp.corr.D_m*10;
         
         self.v_mps = v_mps;
     
@@ -549,7 +557,7 @@ class AntiSolventDynamics(DynamicsSimulation):
     
 class SimulationQueue:
     def __init__(self,onsets:list[list[str,float]],simulations:list[DynamicsSimulation]) -> None:
-        self.onsets = onsets;
+        self.onsets = list(onsets);
         self.onsets.append(["t_s",simulations[-1].times[-1]])
         self.simulations = simulations;
         
@@ -638,7 +646,7 @@ class DryAndWetThicknessFitter:
     def startFitting(self):
         
         
-        rs = curve_fit(self.fitFunction,self.xdata,self.ydata,p0=[self.simulation.film.d0_m+self.simulation.film.dp_m,self.simulation.film.dp_m],bounds=((0,0),(np.inf,np.inf)))
+        rs = curve_fit(self.fitFunction,self.xdata,self.ydata,p0=[self.simulation.film.d0_m,self.simulation.film.dp_m],bounds=((0,0),(np.inf,np.inf)))
         return rs;
         
     def fitFunction(self,xdata,d0_m,dp_m):
@@ -649,7 +657,7 @@ class DryAndWetThicknessFitter:
          self.simulation.film = Film(self.simulation.film.sp,film.slvs+film.slts,(d0_m+dp_m)*1000*1000, [i for i in self.init_volumeratios], dp_m*1000*1000);
          self.simulation.computeSolution();
          
-         inter_cub = interp1d( self.simulation.times, self.simulation.result.thicknesses_m(offset=0)*1000*1000, kind = 'cubic');
+         inter_cub = interp1d( self.simulation.times, self.simulation.result.thicknesses_m(offset=dp_m)*1000*1000, kind = 'cubic');
          
          return inter_cub(xdata);
     
@@ -667,6 +675,8 @@ class ActivityFitter:
             self.simulation = self.sq.simulations[-1]; #only fit the activities of last simulation
             self.sq.startQueue();
             self.times = self.sq.times_s();
+        else:
+            self.times = self.simulation.times;
             
         data = np.load(dataToFitFile);
             

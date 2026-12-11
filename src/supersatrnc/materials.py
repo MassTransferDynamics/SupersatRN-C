@@ -116,6 +116,7 @@ class SolventGas(IdealGas):
              else: #Old Units °C and mmHg
                  if(tempSet[0][0] < T_K-273.15 and tempSet[0][1] > T_K-273.15):
                      return np.power(10,A-B/(T_K-273.15+C))*133.322; # from mmHg to pascal    
+         raise ValueError("No Antoine parameters for "+self.ident_string+" at "+str(T_K)+" K");
                           
 
 class Solvent(Fluid):
@@ -151,7 +152,7 @@ class Solvent(Fluid):
     
     #Wärematlas Da 28
     def paraChor_m3pmol(self,T_K:float,p_Pa:float) -> float:
-        return self.specVol_m3pmol(T_K,p_Pa)*100*100*100*(self.surfaceTension_Npm(T_K,p_Pa)*1000)*(0.25)
+        return self.specVol_m3pmol(T_K,p_Pa)*100*100*100*(self.surfaceTension_Npm(T_K,p_Pa)*1000)**(0.25)
         
 class Crystal(Material):
     def __init__(self,ident_string : str) -> None:

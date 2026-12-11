@@ -94,7 +94,7 @@ class SpatiallyResolvedCorrelation(Correlation):
     
     def __init__(self,presentMat:Material,x_mm:float,h_mm:float,D_mm:float,u0_mps:float) -> None:
         super().__init__(presentMat,x_mm,h_mm,D_mm,u0_mps);
-        self.oldParameters=(-1,-1,-1,-1,-1)
+        self._profiles = dict(); # Sherwood profiles per flow state and diffusing species
         self.spatial_range_D = 500;
         self.interpXrange = np.linspace(-self.D_m*self.spatial_range_D,self.D_m*self.spatial_range_D,100000);
     
@@ -111,19 +111,16 @@ class SpatiallyResolvedCorrelation(Correlation):
         if(np.abs(self.x_m)/self.D_m>self.spatial_range_D):  
             return self.sherwood_unsteady(T_K,p_Pa,diffMat)/np.abs(self.x_m);
     
-        if(self.oldParameters==(T_K,p_Pa,self.D_m,self.h_m,self.u0_mps)):
-            return self.stored_sherwood_per_length[np.argmin(np.abs(self.x_m-self.interpXrange))];
-        
-        self.stored_sherwood_per_length = np.zeros(len(self.interpXrange))
-        
-        for i,x in enumerate(self.interpXrange):
-            self.stored_sherwood_per_length[i] = self.sherwood_unsteady(T_K,p_Pa,diffMat,x)/np.abs(x);
- 
-        self.stored_sherwood_per_length = self.fill_nan(self.stored_sherwood_per_length);
-        
-        self.oldParameters = (T_K,p_Pa,self.D_m,self.h_m,self.u0_mps);
-    
-        return self.sherwood_per_length(T_K, p_Pa,diffMat ); #Ending on the second condition.
+        key = (T_K,p_Pa,self.D_m,self.h_m,self.u0_mps,diffMat.ident_string);
+        if(key not in self._profiles):
+            if(len(self._profiles) >= 16):
+                self._profiles.clear();
+            profile = np.zeros(len(self.interpXrange))
+            for i,x in enumerate(self.interpXrange):
+                profile[i] = self.sherwood_unsteady(T_K,p_Pa,diffMat,x)/np.abs(x);
+            self._profiles[key] = self.fill_nan(profile);
+
+        return self._profiles[key][np.argmin(np.abs(self.x_m-self.interpXrange))];
         
 
     
