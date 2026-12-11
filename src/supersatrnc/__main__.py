@@ -63,8 +63,11 @@ class Film():
         self.only_aslvs= list();
         self.compounds = list();
         
+        volume_ratios_solvent = list(volume_ratios_solvent);
         if(volume_ratios_solute==None):
             volume_ratios_solute = [1/((len(compounds)-len(volume_ratios_solvent)))]*(len(compounds)-len(volume_ratios_solvent));
+        else:
+            volume_ratios_solute = list(volume_ratios_solute);
         
         
         self.Ni0s_mol = dict();
@@ -549,7 +552,7 @@ class AntiSolventDynamics(DynamicsSimulation):
     
 class SimulationQueue:
     def __init__(self,onsets:list[list[str,float]],simulations:list[DynamicsSimulation]) -> None:
-        self.onsets = onsets;
+        self.onsets = list(onsets);
         self.onsets.append(["t_s",simulations[-1].times[-1]])
         self.simulations = simulations;
         
