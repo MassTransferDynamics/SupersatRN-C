@@ -95,6 +95,13 @@ def test_nitrogen_properties():
     assert N2.gas.dynViscosity_Pas(T, P) == pytest.approx(17.5e-6, rel=0.02)
 
 
+def test_parachor_uses_fourth_root_of_surface_tension():
+    liq = DMF.liq
+    V = liq.specVol_m3pmol(T, P) * 1e6
+    sigma = liq.surfaceTension_Npm(T, P) * 1e3
+    assert liq.paraChor_m3pmol(T, P) == pytest.approx(V * sigma**0.25)
+
+
 def test_vapor_pressure_outside_range_raises():
     with pytest.raises(ValueError):
         DMF.gas.vaporPressure_Pa(200)

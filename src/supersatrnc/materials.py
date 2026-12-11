@@ -152,7 +152,7 @@ class Solvent(Fluid):
     
     #Wärematlas Da 28
     def paraChor_m3pmol(self,T_K:float,p_Pa:float) -> float:
-        return self.specVol_m3pmol(T_K,p_Pa)*100*100*100*(self.surfaceTension_Npm(T_K,p_Pa)*1000)*(0.25)
+        return self.specVol_m3pmol(T_K,p_Pa)*100*100*100*(self.surfaceTension_Npm(T_K,p_Pa)*1000)**(0.25)
         
 class Crystal(Material):
     def __init__(self,ident_string : str) -> None:
