@@ -128,6 +128,27 @@ def test_activity_fitter_accepts_single_simulation():
     assert len(fitter.times) == len(sim.times)
 
 
+def test_thickness_plot_and_fitter_use_total_thickness():
+    import matplotlib
+    matplotlib.use("Agg")
+    import matplotlib.pyplot as plt
+
+    film = Film(laminar_sp(22), [DMF, MAPI], 5.3, [1], 1.18)
+    sim = VacuumDynamics(film, 12.5, 500)
+    sim.computeSolution()
+    fig, ax = plt.subplots()
+    sim.plotTotalFilmThickness(ax, max_ind=99)
+    line = ax.get_lines()[-1]
+    assert len(line.get_xdata()) == 100
+    assert line.get_ydata()[0] == pytest.approx(5.3)          # total, not solvent only
+    plt.close(fig)
+
+    fitter = DryAndWetThicknessFitter(sim, os.path.join(DATA, "MAPI2.npy"), [0, 20], [1])
+    d0, dp = 4.12e-6, 1.18e-6
+    model_um = fitter.fitFunction(sim.times[:1], d0, dp)
+    assert model_um[0] == pytest.approx((d0 + dp) * 1e6)
+
+
 def test_film_with_shifted_init_state():
     sim = GasQuenchDynamics(Film(laminar_sp(), [DMF, MAPI], 4.7, [1], 1.18), 50, 500)
     sim.computeSolution()

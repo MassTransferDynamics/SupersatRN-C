@@ -381,7 +381,7 @@ class DynamicsSimulation:
             
             ax.plot(xdata+time_div,ydata,'o',color='black')
                 
-        p2, = ax.plot(self.times[0:max_ind]+time_div,self.result.thicknesses_m()*1000*1000);
+        p2, = ax.plot(self.times[0:max_ind]+time_div,self.result.thicknesses_m(offset=self.result.film.dp_m)[0:max_ind]*1000*1000);
         ax.set_ylabel("Thickness [$\mu$m]")
         ax.set_xlabel("Time [s]")
     
@@ -646,7 +646,7 @@ class DryAndWetThicknessFitter:
     def startFitting(self):
         
         
-        rs = curve_fit(self.fitFunction,self.xdata,self.ydata,p0=[self.simulation.film.d0_m+self.simulation.film.dp_m,self.simulation.film.dp_m],bounds=((0,0),(np.inf,np.inf)))
+        rs = curve_fit(self.fitFunction,self.xdata,self.ydata,p0=[self.simulation.film.d0_m,self.simulation.film.dp_m],bounds=((0,0),(np.inf,np.inf)))
         return rs;
         
     def fitFunction(self,xdata,d0_m,dp_m):
@@ -657,7 +657,7 @@ class DryAndWetThicknessFitter:
          self.simulation.film = Film(self.simulation.film.sp,film.slvs+film.slts,(d0_m+dp_m)*1000*1000, [i for i in self.init_volumeratios], dp_m*1000*1000);
          self.simulation.computeSolution();
          
-         inter_cub = interp1d( self.simulation.times, self.simulation.result.thicknesses_m(offset=0)*1000*1000, kind = 'cubic');
+         inter_cub = interp1d( self.simulation.times, self.simulation.result.thicknesses_m(offset=dp_m)*1000*1000, kind = 'cubic');
          
          return inter_cub(xdata);
     
