@@ -90,6 +90,11 @@ def test_spatial_sherwood_cache_depends_on_species():
     assert cached == pytest.approx(fresh)
 
 
+def test_nitrogen_properties():
+    assert N2.gas.massDens_kgpm3(T, P) == pytest.approx(1.165, rel=0.01)
+    assert N2.gas.dynViscosity_Pas(T, P) == pytest.approx(17.5e-6, rel=0.02)
+
+
 def test_vapor_pressure_outside_range_raises():
     with pytest.raises(ValueError):
         DMF.gas.vaporPressure_Pa(200)
