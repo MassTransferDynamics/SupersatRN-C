@@ -333,6 +333,8 @@ class DynamicsSimulation:
     def Niprimes_molps(self,time:float,N:list[float]) -> list[float]:
         ret = list();
 
+        self.timeStep(time);
+
         for i,s in enumerate(self.film.slvs):
             
             #If Ni is sufficintly small, the drying rate will be zero
@@ -340,8 +342,6 @@ class DynamicsSimulation:
                 ret.append(-self.prop(s,i,N)*N[i]);
             else:
                 ret.append(0);
-        
-        self.timeStep(time); # set correct time for time dependent properties;
 
         return ret;
 

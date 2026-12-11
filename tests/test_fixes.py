@@ -30,6 +30,20 @@ def test_average_solute_molar_density():
     assert film.averageMolDensP_molpm3() == pytest.approx(MAPI.sld.molDens_molpm3(T, P))
 
 
+def test_time_is_set_before_properties_are_evaluated():
+    class Probe(GasQuenchDynamics):
+        def prop(self, m, i, Nis):
+            assert self.sv.t == self._t
+            return super().prop(m, i, Nis)
+
+        def Niprimes_molps(self, time, N):
+            self._t = time
+            return super().Niprimes_molps(time, N)
+
+    sim = Probe(Film(laminar_sp(), [DMF, MAPI], 4.7, [1], 1.18), 5, 200)
+    sim.computeSolution()
+
+
 def test_vapor_pressure_outside_range_raises():
     with pytest.raises(ValueError):
         DMF.gas.vaporPressure_Pa(200)
